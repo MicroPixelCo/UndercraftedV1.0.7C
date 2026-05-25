@@ -1,0 +1,31 @@
+export const CHUNK_SIZE   = 16;
+export const CHUNK_HEIGHT = 128;
+export const SEA_LEVEL    = 48;
+export const BLOCK_SIZE   = 1;
+
+export const BLOCK_IDS: Record<string, number> = {
+  air:          0,
+  grass:        1,
+  dirt:         2,
+  stone:        3,
+  sand:         4,
+  water:        5,
+  wood:         6,
+  leaves:       7,
+  gravel:       8,
+  snow:         9,
+  ice:          10,
+  coal_ore:     11,
+  iron_ore:     12,
+  gold_ore:     13,
+  diamond_ore:  14,
+  bedrock:      15,
+  cobblestone:  16,
+  planks:       17,
+  glass:        18,
+  lava:         19,
+};
+
+export const BLOCK_NAMES: Record<number, string> = Object.fromEntries(
+  Object.entries(BLOCK_IDS).map(([k, v]) => [v, k])
+);

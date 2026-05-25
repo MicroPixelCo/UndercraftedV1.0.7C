@@ -1,0 +1,98 @@
+import * as THREE from 'three';
+
+export class DayNightCycle {
+  private time:         number;
+  private speed:        number;
+  private ambientLight: THREE.AmbientLight;
+  private scene:        THREE.Scene;
+  private skybox:       THREE.Mesh | null = null;
+  private sun:          THREE.DirectionalLight;
+  private moon:         THREE.DirectionalLight;
+
+  constructor(
+    scene:        THREE.Scene,
+    sunLight:     THREE.DirectionalLight,
+    ambientLight: THREE.AmbientLight,
+    startTime     = 0.3
+  ) {
+    this.scene        = scene;
+    this.sun          = sunLight;
+    this.ambientLight = ambientLight;
+    this.time         = startTime;
+    this.speed        = 1 / (60 * 24);
+
+    this.moon = new THREE.DirectionalLight(0x8899cc, 0.2);
+    this.scene.add(this.moon);
+
+    const skyGeo = new THREE.SphereGeometry(480, 16, 8);
+    const skyMat = new THREE.MeshBasicMaterial({ side: THREE.BackSide });
+    this.skybox  = new THREE.Mesh(skyGeo, skyMat);
+    this.scene.add(this.skybox);
+  }
+
+  update(dt: number) {
+    this.time = (this.time + dt * this.speed) % 1;
+    this.applySkyColor();
+  }
+
+  private applySkyColor() {
+    const t     = this.time;
+    const angle = t * Math.PI * 2;
+
+    const sunX = Math.cos(angle - Math.PI / 2) * 300;
+    const sunY = Math.sin(angle - Math.PI / 2) * 300;
+    this.sun.position.set(sunX, sunY, 100);
+    this.moon.position.set(-sunX, -sunY, -100);
+
+    const dayFactor  = Math.max(0, Math.sin(angle - Math.PI / 2));
+    const dawnFactor = Math.max(0, Math.sin(angle));
+    const duskFactor = Math.max(0, Math.sin(angle + Math.PI));
+
+    // FIX #1 – mínimo de intensidade garantido mesmo à noite
+    this.sun.intensity  = 0.5 + dayFactor * 1.0;
+    this.moon.intensity = (1 - dayFactor) * 0.3;
+
+    const ambR = 0.3 + dayFactor * 0.5 + dawnFactor * 0.1 + duskFactor * 0.08;
+    const ambG = 0.3 + dayFactor * 0.5 + dawnFactor * 0.05;
+    const ambB = 0.4 + dayFactor * 0.35;
+    this.ambientLight.color.setRGB(ambR, ambG, ambB);
+    this.ambientLight.intensity = 0.6 + dayFactor * 0.6;
+
+    if (this.skybox) {
+      const skyMat = this.skybox.material as THREE.MeshBasicMaterial;
+      if (dayFactor > 0.1) {
+        const blue = 0.5 + dayFactor * 0.3;
+        skyMat.color.setRGB(0.53 * dayFactor, 0.8 * dayFactor, blue);
+      } else if (dawnFactor > 0.05 || duskFactor > 0.05) {
+        skyMat.color.setRGB(0.5 + dawnFactor * 0.2, 0.2 + dawnFactor * 0.2, 0.05);
+      } else {
+        skyMat.color.setRGB(0.02, 0.03, 0.08);
+      }
+    }
+
+    if (this.scene.fog) {
+      const fog = this.scene.fog as THREE.Fog;
+      if (dayFactor > 0.1) {
+        fog.color.setRGB(0.53 * dayFactor, 0.8 * dayFactor, 0.5 + dayFactor * 0.3);
+      } else {
+        fog.color.setRGB(0.02, 0.03, 0.08);
+      }
+    }
+  }
+
+  getTime()       { return this.time; }
+  getTimeString() {
+    const hours = Math.floor(this.time * 24);
+    const mins  = Math.floor((this.time * 24 - hours) * 60);
+    return `${String(hours).padStart(2,'0')}:${String(mins).padStart(2,'0')}`;
+  }
+
+  dispose() {
+    if (this.skybox) {
+      this.scene.remove(this.skybox);
+      this.skybox.geometry.dispose();
+      (this.skybox.material as THREE.Material).dispose();
+    }
+    this.scene.remove(this.moon);
+  }
+}
